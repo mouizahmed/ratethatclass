@@ -1,5 +1,23 @@
 import { Request } from 'express';
-import { DecodedIdToken } from 'firebase-admin/auth';
+
+export interface DecodedIdToken {
+  uid: string;
+  user_id: string;
+  sub: string;
+  email?: string;
+  email_verified?: boolean;
+  provider_id?: string;
+  firebase?: {
+    sign_in_provider?: string;
+    identities?: Record<string, unknown>;
+  };
+  admin?: boolean;
+  owner?: boolean;
+  banned?: boolean;
+  ban_reason?: string | null;
+  account_type?: AccountType;
+  [key: string]: unknown;
+}
 
 export interface AuthenticatedRequest extends Request {
   user?: DecodedIdToken;

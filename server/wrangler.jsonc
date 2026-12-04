@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ratethatclass-api",
+  "account_id": "241c9caf4e47bf221e81d01f36e35be7",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-04",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "api.ratethatclass.com", "custom_domain": true }
+  ],
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "b1ff114a1ba3440fb1ab88780b8da2cf"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

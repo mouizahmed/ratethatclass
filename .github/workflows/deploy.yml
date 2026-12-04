@@ -20,20 +20,21 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
-      - name: Deploy to Render
-        run: |
-          echo "Triggering Render deployment..."
-          response=$(curl -s -w "%{http_code}" -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}")
-          http_code="${response: -3}"
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'server/package-lock.json'
 
-          if [ "$http_code" -eq 200 ] || [ "$http_code" -eq 201 ]; then
-            echo "✅ Render deployment triggered successfully"
-            echo "⏳ Waiting for deployment to complete..."
-            sleep 60  # Wait 60 seconds for deployment to start
-          else
-            echo "❌ Failed to trigger Render deployment. HTTP code: $http_code"
-            exit 1
-          fi
+      - name: Install dependencies and deploy to Cloudflare Workers
+        working-directory: server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 241c9caf4e47bf221e81d01f36e35be7
+        run: |
+          npm ci
+          npm run deploy:cf
 
   deploy-frontend:
     needs: deploy-backend

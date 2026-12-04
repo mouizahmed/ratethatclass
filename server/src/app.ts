@@ -1,7 +1,6 @@
 import express, { Request, Response, Application } from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-require('dotenv').config();
 
 const app: Application = express();
 // Render terminates requests at its proxy; trust it so req.ip (used by rate limiting) is the client's IP
