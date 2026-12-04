@@ -15,6 +15,9 @@
       "id": "b1ff114a1ba3440fb1ab88780b8da2cf"
     }
   ],
+  "triggers": {
+    "crons": ["0 12 * * *"]
+  },
   "observability": {
     "enabled": true
   }
