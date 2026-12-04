@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ratethatclass",
+  "account_id": "241c9caf4e47bf221e81d01f36e35be7",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-04",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "ratethatclass"
+    }
+  ],
+  "routes": [
+    { "pattern": "ratethatclass.com", "custom_domain": true },
+    { "pattern": "www.ratethatclass.com", "custom_domain": true }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}
