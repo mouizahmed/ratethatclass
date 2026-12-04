@@ -13,6 +13,10 @@
     {
       "binding": "WORKER_SELF_REFERENCE",
       "service": "ratethatclass"
+    },
+    {
+      "binding": "API",
+      "service": "ratethatclass-api"
     }
   ],
   "routes": [

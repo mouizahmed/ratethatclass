@@ -1,22 +1,15 @@
 import pg, { type Pool as PgPool, type PoolClient, type QueryConfig, type QueryResult, type QueryResultRow } from 'pg';
 import { requestStorage } from '../context';
 
-const { Pool } = pg;
+const { Pool, Client } = pg;
 
 let nodePool: PgPool | null = null;
 
-function getActivePool(): PgPool {
-  const store = requestStorage.getStore();
-  if (store?.env?.HYPERDRIVE?.connectionString) {
-    if (!store.pool) {
-      store.pool = new Pool({
-        connectionString: store.env.HYPERDRIVE.connectionString,
-        max: 5,
-      });
-    }
-    return store.pool;
-  }
+function getHyperdriveConnectionString(): string | undefined {
+  return requestStorage.getStore()?.env?.HYPERDRIVE?.connectionString;
+}
 
+function getNodePool(): PgPool {
   if (!nodePool) {
     nodePool = new Pool({
       host: process.env.DB_HOST,
@@ -33,15 +26,35 @@ function getActivePool(): PgPool {
 }
 
 export const pool = {
-  query<R extends QueryResultRow = any, I = any[]>(
+  async query<R extends QueryResultRow = any, I = any[]>(
     queryTextOrConfig: string | QueryConfig<I>,
     values?: I
   ): Promise<QueryResult<R>> {
-    return getActivePool().query<R, I>(queryTextOrConfig as any, values as any);
+    const connStr = getHyperdriveConnectionString();
+    if (connStr) {
+      const client = new Client({ connectionString: connStr });
+      await client.connect();
+      try {
+        return await client.query<R, I>(queryTextOrConfig as any, values as any);
+      } finally {
+        await client.end().catch(() => {});
+      }
+    }
+    return getNodePool().query<R, I>(queryTextOrConfig as any, values as any);
   },
 
-  connect(): Promise<PoolClient> {
-    return getActivePool().connect();
+  async connect(): Promise<PoolClient> {
+    const connStr = getHyperdriveConnectionString();
+    if (connStr) {
+      const client = new Client({ connectionString: connStr });
+      await client.connect();
+      const wrapped = client as unknown as PoolClient;
+      wrapped.release = () => {
+        void client.end().catch(() => {});
+      };
+      return wrapped;
+    }
+    return getNodePool().connect();
   },
 
   async end(): Promise<void> {

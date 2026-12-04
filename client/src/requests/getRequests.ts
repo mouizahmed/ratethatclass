@@ -1,19 +1,58 @@
 import { Course, Department, Professor, RequestedUniversity, University } from '@/types/university';
 import { Review } from '@/types/review';
 import { ApiResponse, PaginatedResponse, PaginationMeta } from '@/types/api';
-import axios from 'axios';
 import { handleApiError } from '@/lib/api-utils';
 import { encodeCourseId } from '@/lib/url';
 
-// const API_TIMEOUT = 3000;
+interface ApiServiceBinding {
+  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+}
+
+async function apiGet<T>(path: string, options?: { credentials?: RequestCredentials }): Promise<ApiResponse<T>> {
+  const baseUrl = process.env.NEXT_PUBLIC_URL || 'https://api.ratethatclass.com';
+  const url = `${baseUrl}${path}`;
+
+  let response: Response;
+  if (typeof window === 'undefined') {
+    let apiBinding: ApiServiceBinding | undefined;
+    try {
+      const { getCloudflareContext } = await import('@opennextjs/cloudflare');
+      const ctx = await getCloudflareContext({ async: true });
+      apiBinding = (ctx?.env as { API?: ApiServiceBinding } | undefined)?.API;
+    } catch {
+      apiBinding = undefined;
+    }
+
+    response = apiBinding
+      ? await apiBinding.fetch(new URL(path, 'https://api.ratethatclass.com'))
+      : await fetch(url);
+  } else {
+    response = await fetch(url, {
+      credentials: options?.credentials,
+    });
+  }
+
+  if (!response.ok) {
+    let message = `Request failed with status ${response.status}`;
+    try {
+      const errBody = (await response.json()) as { message?: string };
+      if (errBody?.message) message = errBody.message;
+    } catch {
+      // ignore non-JSON error bodies
+    }
+    throw new Error(message);
+  }
+
+  return (await response.json()) as ApiResponse<T>;
+}
 
 export async function getUniversities(): Promise<University[]> {
   try {
-    const response = await axios.get<ApiResponse<University[]>>(`${process.env.NEXT_PUBLIC_URL}/university`);
-    if (!response.data.success) {
-      throw new Error(response.data.message || 'Failed to retrieve universities');
+    const body = await apiGet<University[]>('/university');
+    if (!body.success) {
+      throw new Error(body.message || 'Failed to retrieve universities');
     }
-    return response.data.data;
+    return body.data;
   } catch (error) {
     handleApiError(error, 'Failed to retrieve universities');
   }
@@ -21,14 +60,11 @@ export async function getUniversities(): Promise<University[]> {
 
 export async function getRequestedUniversities(): Promise<RequestedUniversity[]> {
   try {
-    const response = await axios.get<ApiResponse<RequestedUniversity[]>>(
-      `${process.env.NEXT_PUBLIC_URL}/university/requests`,
-      { withCredentials: true }
-    );
-    if (!response.data.success) {
-      throw new Error(response.data.message || 'Failed to retrieve requested universities');
+    const body = await apiGet<RequestedUniversity[]>('/university/requests', { credentials: 'include' });
+    if (!body.success) {
+      throw new Error(body.message || 'Failed to retrieve requested universities');
     }
-    return response.data.data;
+    return body.data;
   } catch (error) {
     handleApiError(error, 'Failed to retrieve requested universities');
   }
@@ -36,16 +72,13 @@ export async function getRequestedUniversities(): Promise<RequestedUniversity[]>
 
 export async function getUniversity(universityName: string): Promise<University> {
   try {
-    const response = await axios.get<ApiResponse<University>>(
-      `${process.env.NEXT_PUBLIC_URL}/university/by-name/${universityName}`
-    );
-    if (!response.data.success || !response.data.data.university_id) {
+    const body = await apiGet<University>(`/university/by-name/${universityName}`);
+    if (!body.success || !body.data.university_id) {
       return {} as University;
     }
-    return response.data.data;
+    return body.data;
   } catch (error) {
     console.log(error);
-    // handleApiError(error, 'Failed to retrieve university');
     return {} as University;
   }
 }
@@ -57,7 +90,7 @@ export async function getDepartmentsByUniversityId(
   sortOrder?: 'asc' | 'desc'
 ): Promise<Department[]> {
   try {
-    let url = `${process.env.NEXT_PUBLIC_URL}/department/by-university-id/${universityId}`;
+    let path = `/department/by-university-id/${universityId}`;
     const params = new URLSearchParams();
     if (search) {
       params.append('search', search);
@@ -69,13 +102,13 @@ export async function getDepartmentsByUniversityId(
       params.append('sort_order', sortOrder);
     }
     if (params.toString()) {
-      url += `?${params.toString()}`;
+      path += `?${params.toString()}`;
     }
-    const response = await axios.get<ApiResponse<Department[]>>(url);
-    if (!response.data.success) {
-      throw new Error(response.data.message || 'Failed to retrieve departments');
+    const body = await apiGet<Department[]>(path);
+    if (!body.success) {
+      throw new Error(body.message || 'Failed to retrieve departments');
     }
-    return response.data.data;
+    return body.data;
   } catch (error) {
     handleApiError(error, 'Failed to retrieve departments');
   }
@@ -90,27 +123,27 @@ export async function getCoursesByUniversityId(
   sortBy?: string,
   sortOrder?: 'asc' | 'desc'
 ): Promise<PaginatedResponse<Course>> {
-  let url = `${process.env.NEXT_PUBLIC_URL}/course/by-university-id/${universityId}?page=${page}&limit=${limit}`;
+  let path = `/course/by-university-id/${universityId}?page=${page}&limit=${limit}`;
   if (search) {
-    url += `&search=${encodeURIComponent(search)}`;
+    path += `&search=${encodeURIComponent(search)}`;
   }
   if (departmentId) {
-    url += `&department_id=${encodeURIComponent(departmentId)}`;
+    path += `&department_id=${encodeURIComponent(departmentId)}`;
   }
   if (sortBy) {
-    url += `&sort_by=${encodeURIComponent(sortBy)}`;
+    path += `&sort_by=${encodeURIComponent(sortBy)}`;
   }
   if (sortOrder) {
-    url += `&sort_order=${encodeURIComponent(sortOrder)}`;
+    path += `&sort_order=${encodeURIComponent(sortOrder)}`;
   }
   try {
-    const response = await axios.get<ApiResponse<Course[]>>(url);
-    if (!response.data.success) {
-      throw new Error(response.data.message || 'Failed to retrieve courses');
+    const body = await apiGet<Course[]>(path);
+    if (!body.success) {
+      throw new Error(body.message || 'Failed to retrieve courses');
     }
     return {
-      data: response.data.data,
-      meta: response.data.meta as PaginationMeta,
+      data: body.data,
+      meta: body.meta as PaginationMeta,
     };
   } catch (error) {
     handleApiError(error, 'Failed to retrieve courses');
@@ -119,13 +152,11 @@ export async function getCoursesByUniversityId(
 
 export async function getProfessorsByCourseId(courseId: string): Promise<Professor[]> {
   try {
-    const response = await axios.get<ApiResponse<Professor[]>>(
-      `${process.env.NEXT_PUBLIC_URL}/professor/by-course-id/${courseId}`
-    );
-    if (!response.data.success) {
-      throw new Error(response.data.message || 'Failed to retrieve professors');
+    const body = await apiGet<Professor[]>(`/professor/by-course-id/${courseId}`);
+    if (!body.success) {
+      throw new Error(body.message || 'Failed to retrieve professors');
     }
-    return response.data.data;
+    return body.data;
   } catch (error) {
     handleApiError(error, 'Failed to retrieve professors');
   }
@@ -133,15 +164,14 @@ export async function getProfessorsByCourseId(courseId: string): Promise<Profess
 
 export async function getCourseByCourseTag(universityId: string, courseTag: string): Promise<Course> {
   try {
-    const response = await axios.get<ApiResponse<Course>>(
-      `${process.env.NEXT_PUBLIC_URL}/course/by-university-id/${universityId}/by-tag/${encodeCourseId(courseTag)}`
+    const body = await apiGet<Course>(
+      `/course/by-university-id/${universityId}/by-tag/${encodeCourseId(courseTag)}`
     );
-    if (!response.data.success || !response.data.data.course_id) {
+    if (!body.success || !body.data.course_id) {
       return {} as Course;
     }
-    return response.data.data;
+    return body.data;
   } catch (error) {
-    // handleApiError(error, 'Failed to retrieve course');
     console.log(error);
     return {} as Course;
   }
@@ -158,32 +188,32 @@ export async function getReviewsByCourseId(
   sortOrder?: 'asc' | 'desc'
 ): Promise<PaginatedResponse<Review>> {
   try {
-    let url = `${process.env.NEXT_PUBLIC_URL}/review/by-course-id/${courseId}`;
+    let path = `/review/by-course-id/${courseId}`;
     if (page !== undefined) {
-      url += `?page=${page}&limit=${limit || 10}`;
+      path += `?page=${page}&limit=${limit || 10}`;
       if (professorId) {
-        url += `&professor_id=${encodeURIComponent(professorId)}`;
+        path += `&professor_id=${encodeURIComponent(professorId)}`;
       }
       if (term) {
-        url += `&term=${encodeURIComponent(term)}`;
+        path += `&term=${encodeURIComponent(term)}`;
       }
       if (deliveryMethod) {
-        url += `&delivery_method=${encodeURIComponent(deliveryMethod)}`;
+        path += `&delivery_method=${encodeURIComponent(deliveryMethod)}`;
       }
       if (sortBy) {
-        url += `&sort_by=${encodeURIComponent(sortBy)}`;
+        path += `&sort_by=${encodeURIComponent(sortBy)}`;
       }
       if (sortOrder) {
-        url += `&sort_order=${encodeURIComponent(sortOrder)}`;
+        path += `&sort_order=${encodeURIComponent(sortOrder)}`;
       }
     }
-    const response = await axios.get<ApiResponse<Review[]>>(url);
-    if (!response.data.success) {
-      throw new Error(response.data.message || 'Failed to retrieve reviews');
+    const body = await apiGet<Review[]>(path);
+    if (!body.success) {
+      throw new Error(body.message || 'Failed to retrieve reviews');
     }
     return {
-      data: response.data.data,
-      meta: response.data.meta as PaginationMeta,
+      data: body.data,
+      meta: body.meta as PaginationMeta,
     };
   } catch (error) {
     handleApiError(error, 'Failed to retrieve reviews');
