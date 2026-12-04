@@ -1,3 +1,19 @@
+User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: anthropic-ai
+User-agent: CCBot
+User-agent: Bytespider
+User-agent: AhrefsBot
+User-agent: SemrushBot
+User-agent: MJ12bot
+User-agent: DotBot
+User-agent: PetalBot
+User-agent: BLEXBot
+User-agent: DataForSeoBot
+User-agent: meta-externalagent
+Disallow: /
+
 User-agent: *
 Allow: /
 Disallow: /admin
@@ -5,5 +21,6 @@ Disallow: /profile
 Disallow: /login
 Disallow: /register
 Disallow: /api/
+Crawl-delay: 2
 
 Sitemap: https://ratethatclass.com/sitemap.xml

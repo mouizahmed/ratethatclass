@@ -10,6 +10,8 @@ import { notFound } from 'next/navigation';
 import { UniversityPageProps } from '@/types/pages';
 import { universityMetadata, noIndex } from '@/lib/seo';
 
+export const revalidate = 3600;
+
 export async function generateMetadata({ params }: UniversityPageProps): Promise<Metadata> {
   const resolvedParams = await params;
   const university = await getUniversityCached(resolvedParams.universityTag);

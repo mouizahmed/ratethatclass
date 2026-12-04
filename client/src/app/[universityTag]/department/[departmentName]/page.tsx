@@ -10,6 +10,8 @@ import { notFound } from 'next/navigation';
 import { createDepartmentSlug } from '@/lib/url';
 import { departmentMetadata, noIndex } from '@/lib/seo';
 
+export const revalidate = 3600;
+
 type PageProps = {
   params: Promise<{
     universityTag: string;

@@ -12,6 +12,8 @@ import { notFound } from 'next/navigation';
 import { courseMetadata, noIndex, universityTagFromName } from '@/lib/seo';
 import { CoursePageProps } from '@/types/pages';
 
+export const revalidate = 3600;
+
 export async function generateMetadata({ params }: CoursePageProps): Promise<Metadata> {
   const resolvedParams = await params;
   const university = await getUniversityCached(resolvedParams.universityTag);

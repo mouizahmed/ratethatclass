@@ -8,7 +8,10 @@ import { encodeCourseId } from '@/lib/url';
 export function CourseCard({ course }: { course: Course }) {
   return (
     <div className="w-full">
-      <Link href={`/${course.university_name.replaceAll(' ', '_').toLowerCase()}/${encodeCourseId(course.course_tag)}`}>
+      <Link
+        href={`/${course.university_name.replaceAll(' ', '_').toLowerCase()}/${encodeCourseId(course.course_tag)}`}
+        prefetch={false}
+      >
         <Card className="w-full hover:bg-zinc-50 cursor-pointer hover:shadow-md hover:border-zinc-300 transition-all duration-200">
           <CardHeader className="pb-3">
             <CardTitle>

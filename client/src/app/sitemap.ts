@@ -7,15 +7,28 @@ import { SITE_URL, universityTagFromName } from '@/lib/seo';
 export const revalidate = 86400;
 
 const STATIC_PATHS = ['', '/about', '/privacy', '/guidelines', '/university-requests'];
-const COURSES_PER_PAGE = 1000;
+const COURSES_PER_PAGE = 100;
+const MAX_REVIEWED_COURSES_PER_UNI = 500;
 
-async function getAllCourseTags(universityId: string): Promise<string[]> {
+async function getReviewedCourseTags(universityId: string): Promise<string[]> {
   const tags: string[] = [];
-  for (let page = 1; ; page++) {
-    const { data, meta } = await getCoursesByUniversityId(universityId, page, COURSES_PER_PAGE);
-    tags.push(...data.map((course) => course.course_tag));
-    if (page >= meta.total_pages) return tags;
+  for (let page = 1; tags.length < MAX_REVIEWED_COURSES_PER_UNI; page++) {
+    const { data, meta } = await getCoursesByUniversityId(
+      universityId,
+      page,
+      COURSES_PER_PAGE,
+      '',
+      undefined,
+      'review_num',
+      'desc'
+    );
+    const reviewed = data.filter((course) => Number(course.review_num) > 0);
+    tags.push(...reviewed.map((course) => course.course_tag));
+    if (reviewed.length < data.length || page >= meta.total_pages) {
+      return tags.slice(0, MAX_REVIEWED_COURSES_PER_UNI);
+    }
   }
+  return tags.slice(0, MAX_REVIEWED_COURSES_PER_UNI);
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -27,7 +40,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const universityUrl = `${SITE_URL}/${universityTagFromName(university.university_name)}`;
       const [departments, courseTags] = await Promise.all([
         getDepartmentsByUniversityId(university.university_id),
-        getAllCourseTags(university.university_id),
+        getReviewedCourseTags(university.university_id),
       ]);
 
       urls.push(universityUrl);
