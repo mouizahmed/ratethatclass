@@ -1,31 +1,70 @@
-name: Deploy Backend then Frontend
+name: Test and Deploy
 
-# Deploys only after the "Server tests" workflow passes for a push to master
 on:
-  workflow_run:
-    workflows:
-      - Server tests
-    types:
-      - completed
+  push:
     branches:
       - master
+  pull_request:
 
 jobs:
-  deploy-backend:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+  test:
+    name: Server tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: server
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: 'server/package-lock.json'
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit -p .
+
+      - name: Run tests
+        run: npm test
+        env:
+          DB_PORT: 5432
+
+  deploy-backend:
+    name: Deploy backend
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    environment:
+      name: production-api
+      url: https://api.ratethatclass.com
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
 
       - name: Install dependencies and deploy to Cloudflare Workers
         working-directory: server
@@ -37,20 +76,23 @@ jobs:
           npm run deploy:cf
 
   deploy-frontend:
+    name: Deploy frontend
     needs: deploy-backend
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://ratethatclass.com
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: 'client/package-lock.json'
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
 
       - name: Install dependencies and deploy to Cloudflare Workers
         working-directory: client
